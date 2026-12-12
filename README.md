@@ -134,7 +134,7 @@ Home Assistant versions has not been verified.
 
 ## Testing
 
-The project includes 83 automated tests covering protocol
+The project includes 87 automated tests covering protocol
 handling, configuration, availability, error recovery,
 concurrent operations and persistent storage.
 

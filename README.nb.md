@@ -135,7 +135,7 @@ og eldre Home Assistant-versjoner er ikke verifisert.
 
 ## Testing
 
-Prosjektet inneholder 83 automatiserte tester
+Prosjektet inneholder 87 automatiserte tester
 som dekker protokollhåndtering, konfigurasjon,
 tilgjengelighet, feilhåndtering, samtidige
 operasjoner og permanent lagring.

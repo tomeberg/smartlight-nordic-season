@@ -101,26 +101,42 @@ class ExtendedProtocolTests(unittest.IsolatedAsyncioTestCase):
         )
 
     async def test_16_timeout_releases_lock(self):
+        from unittest.mock import AsyncMock, patch
+
         client = SmartLightClient("127.0.0.1")
 
-        async def exchange(*args):
+        async def stalled_connection(*args, **kwargs):
             await asyncio.sleep(60)
 
-        client._exchange = exchange
-
-        with self.assertRaises(SmartLightError):
-            await client.set_effect("Steady-on")
+        with patch(
+            "custom_components.nordic_season_smartlight.protocol.TIMEOUT",
+            0.1,
+        ), patch(
+            "asyncio.open_connection",
+            side_effect=stalled_connection,
+        ):
+            with self.assertRaisesRegex(
+                SmartLightError, "Timeout after"
+            ):
+                await asyncio.wait_for(
+                    client.set_effect("Steady-on"),
+                    timeout=2,
+                )
 
         self.assertFalse(client._lock.locked())
 
-        async def successful_exchange(*args):
-            return [b"\x01"]
+        with patch.object(
+            client,
+            "_exchange",
+            new=AsyncMock(return_value=[bytes([1])]),
+        ):
+            await asyncio.wait_for(
+                client.set_effect("Steady-on"),
+                timeout=1,
+            )
 
-        client._exchange = successful_exchange
+        self.assertFalse(client._lock.locked())
 
-        await asyncio.wait_for(
-            client.set_effect("Steady-on"), 1
-        )
 
 
 if __name__ == "__main__":

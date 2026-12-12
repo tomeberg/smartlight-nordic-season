@@ -94,16 +94,17 @@ class SmartLightClient:
         writer = None
 
         try:
-            reader, writer = await asyncio.open_connection(
-                self.host, self.port
-            )
+            async with asyncio.timeout(TIMEOUT):
+                reader, writer = await asyncio.open_connection(
+                    self.host, self.port
+                )
 
-            writer.write(
-                build_command(command, *parameters)
-            )
-            await writer.drain()
+                writer.write(
+                    build_command(command, *parameters)
+                )
+                await writer.drain()
 
-            return await read_response(reader, command)
+                return await read_response(reader, command)
 
         finally:
             if writer is not None:
@@ -113,16 +114,26 @@ class SmartLightClient:
                         writer.wait_closed(),
                         timeout=1.0,
                     )
+                except asyncio.CancelledError:
+                    self._abort_transport(writer)
+                    raise
                 except (OSError, asyncio.TimeoutError):
-                    writer.transport.abort()
+                    self._abort_transport(writer)
+
+    @staticmethod
+    def _abort_transport(writer):
+        """Abort transport without masking the original result."""
+        try:
+            writer.transport.abort()
+        except Exception:
+            pass
 
     async def request(self, command, *parameters):
         """Send one serialized request."""
         async with self._lock:
             try:
-                return await asyncio.wait_for(
-                    self._exchange(command, *parameters),
-                    timeout=TIMEOUT,
+                return await self._exchange(
+                    command, *parameters
                 )
 
             except asyncio.TimeoutError as error:

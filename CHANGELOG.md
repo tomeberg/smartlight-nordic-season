@@ -25,7 +25,7 @@ This project follows Semantic Versioning.
 - Automated GitHub Actions testing.
 - Automated release packaging with SHA256 checksums.
 - English and Norwegian documentation.
-- 83 automated tests.
+- 87 automated tests.
 
 ### Security and reliability
 
@@ -43,6 +43,12 @@ This project follows Semantic Versioning.
 - Bounded TCP connection cleanup.
 - Forced transport closure on cleanup failure.
 - Dedicated TCP cleanup and cancellation tests.
+
+- Separate communication and TCP cleanup timeouts.
+- Preserve acknowledged responses during cleanup.
+- Handle cancellation during connection closure.
+- Preserve original errors if transport abort fails.
+- Improved timeout and connection recovery tests.
 
 ### Known limitations
 
