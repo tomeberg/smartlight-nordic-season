@@ -1,0 +1,39 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "SmartLight Nordic Season",
+        "description": "Oppgi nettverksadressen til SmartLight-enheten din.",
+        "data": {
+          "host": "IP-adresse",
+          "port": "TCP-port",
+          "name": "Enhetsnavn"
+        }
+      },
+      "reconfigure": {
+        "title": "Endre nettverksadresse",
+        "description": "Oppgi den nye nettverksadressen til SmartLight.",
+        "data": {
+          "host": "IP-adresse",
+          "port": "TCP-port"
+        }
+      }
+    },
+    "error": {
+      "cannot_connect": "Kunne ikke kommunisere med SmartLight-enheten.",
+      "unknown": "Uventet feil.",
+      "wrong_device": "Adressen tilhører ikke den registrerte SmartLight-enheten."
+    },
+    "abort": {
+      "already_configured": "Denne enheten er allerede konfigurert.",
+      "reconfigure_successful": "Nettverksadressen er oppdatert."
+    }
+  },
+  "entity": {
+    "number": {
+      "speed": {
+        "name": "Hastighet"
+      }
+    }
+  }
+}

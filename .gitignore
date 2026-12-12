@@ -1,0 +1,47 @@
+# Exclude everything by default
+/*
+
+# Approved repository files
+!/.gitignore
+!/README.md
+!/README.nb.md
+!/LICENSE
+!/CHANGELOG.md
+!/hacs.json
+!/requirements-test.txt
+
+# Integration
+!/custom_components/
+/custom_components/*
+!/custom_components/nordic_season_smartlight/
+!/custom_components/nordic_season_smartlight/**
+
+# Automated tests
+!/tests/
+/tests/*
+!/tests/test_*.py
+
+# GitHub workflows
+!/.github/
+!/.github/workflows/
+!/.github/workflows/*.yml
+
+# Development and private files
+__pycache__/
+*.pyc
+*.pyo
+*.bak
+*.log
+*.tmp
+*.apk
+*.zip
+.env
+.env.*
+secrets.yaml
+.venv/
+backups/
+dist/
+.storage/
+
+# Original branding - distribution rights pending
+/custom_components/nordic_season_smartlight/brand/

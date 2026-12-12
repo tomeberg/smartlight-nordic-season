@@ -1,0 +1,116 @@
+name: Build release
+
+on:
+  release:
+    types: [published]
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v6
+
+      - name: Set up Python
+        uses: actions/setup-python@v6
+        with:
+          python-version: "3.14"
+          cache: pip
+
+      - name: Install dependencies
+        run: |
+          python -m pip install -r requirements-test.txt
+          python -m pip check
+
+      - name: Run automated tests
+        run: |
+          python -m unittest discover -s tests -v
+
+      - name: Build installation package
+        env:
+          RELEASE_TAG: ${{ github.event.release.tag_name }}
+        run: |
+          python - <<'PY'
+          import json
+          import os
+          import re
+          import subprocess
+          import zipfile
+          from pathlib import Path
+
+          base = Path("custom_components/nordic_season_smartlight")
+          manifest = json.loads((base / "manifest.json").read_text())
+          version = manifest["version"]
+          tag = os.environ["RELEASE_TAG"]
+
+          if not re.fullmatch(r"\d+\.\d+\.\d+", version):
+              raise SystemExit("Invalid manifest version")
+
+          if tag not in (version, f"v{version}"):
+              raise SystemExit("Release tag and manifest version differ")
+
+          files = [
+              "__init__.py",
+              "config_flow.py",
+              "const.py",
+              "coordinator.py",
+              "light.py",
+              "manifest.json",
+              "number.py",
+              "protocol.py",
+              "storage.py",
+              "strings.json",
+              "translations/en.json",
+              "translations/nb.json",
+          ]
+
+          tracked = set(subprocess.check_output(
+              ["git", "ls-files"], text=True
+          ).splitlines())
+
+          Path("dist").mkdir(exist_ok=True)
+          archive = Path("dist") / f"smartlight-nordic-season-{version}.zip"
+
+          with zipfile.ZipFile(
+              archive, "w", zipfile.ZIP_DEFLATED
+          ) as z:
+              for name in files:
+                  path = base / name
+                  if path.as_posix() not in tracked:
+                      raise SystemExit(f"Untracked file: {path}")
+                  z.write(path, path.as_posix())
+
+              license_path = Path("LICENSE")
+              if "LICENSE" not in tracked:
+                  raise SystemExit("LICENSE is not tracked")
+
+              z.write(
+                  license_path,
+                  (base / "LICENSE").as_posix(),
+              )
+
+          with zipfile.ZipFile(archive) as z:
+              if z.testzip() is not None:
+                  raise SystemExit("ZIP integrity check failed")
+
+          print(f"Package: {archive}")
+          print(f"Files: {len(files) + 1}")
+          PY
+
+      - name: Generate checksum
+        run: |
+          cd dist
+          sha256sum *.zip > SHA256SUMS.txt
+
+      - name: Upload release assets
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ github.event.release.tag_name }}
+        run: |
+          gh release upload "$RELEASE_TAG" \
+            dist/*.zip dist/SHA256SUMS.txt

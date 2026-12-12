@@ -1,0 +1,39 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "SmartLight Nordic Season",
+        "description": "Enter the network address of your SmartLight device.",
+        "data": {
+          "host": "IP address",
+          "port": "TCP port",
+          "name": "Device name"
+        }
+      },
+      "reconfigure": {
+        "title": "Change network address",
+        "description": "Enter the new network address of your SmartLight.",
+        "data": {
+          "host": "IP address",
+          "port": "TCP port"
+        }
+      }
+    },
+    "error": {
+      "cannot_connect": "Unable to communicate with the SmartLight device.",
+      "unknown": "Unexpected error.",
+      "wrong_device": "The address belongs to a different SmartLight device."
+    },
+    "abort": {
+      "already_configured": "This device is already configured.",
+      "reconfigure_successful": "Network address updated successfully."
+    }
+  },
+  "entity": {
+    "number": {
+      "speed": {
+        "name": "Speed"
+      }
+    }
+  }
+}
