@@ -5,7 +5,7 @@ will be documented in this file.
 
 This project follows Semantic Versioning.
 
-## [Unreleased]
+## [1.0.0]
 
 ### Added
 
@@ -23,6 +23,8 @@ This project follows Semantic Versioning.
 - HACS repository configuration.
 - Manual installation support.
 - Automated GitHub Actions testing.
+- Home Assistant Hassfest validation.
+- HACS repository validation workflow.
 - Automated release packaging with SHA256 checksums.
 - English and Norwegian documentation.
 - 87 automated tests.
@@ -39,11 +41,9 @@ This project follows Semantic Versioning.
 - No firmware modifications.
 - No lighting commands during Home Assistant startup.
 - Anonymized test data.
-
 - Bounded TCP connection cleanup.
 - Forced transport closure on cleanup failure.
 - Dedicated TCP cleanup and cancellation tests.
-
 - Separate communication and TCP cleanup timeouts.
 - Preserve acknowledged responses during cleanup.
 - Handle cancellation during connection closure.
@@ -57,3 +57,9 @@ This project follows Semantic Versioning.
 - Animation speed requires the light to be considered on.
 - Compatibility with other hardware revisions is unverified.
 - Home Assistant versions older than 2026.12.2 are untested.
+
+### Distribution status
+
+- Public distribution is pending logo permission.
+- HACS validation requires a public repository.
+- The original logo is excluded from the source repository.
