@@ -11,6 +11,8 @@ CMD_IDENTITY = 0x0A01
 CMD_EFFECT = 0x0107
 CMD_BRIGHTNESS = 0x0103
 CMD_SPEED = 0x0104
+CMD_TIMER = 0x0102
+CMD_TIME_SYNC = 0x010E
 
 EFFECTS = {
     "Combination": 1,
@@ -213,3 +215,62 @@ class SmartLightClient:
 
     async def set_speed(self, speed):
         await self._set_value(CMD_SPEED, speed)
+
+    async def set_timer(
+        self,
+        timer: int,
+        enabled: bool,
+        start_hour: int,
+        start_minute: int,
+        stop_hour: int,
+        stop_minute: int,
+    ) -> None:
+        """Configure one internal timer."""
+        if type(timer) is not int or timer not in (1, 2):
+            raise ValueError("Timer must be 1 or 2")
+
+        if type(enabled) is not bool:
+            raise ValueError("Enabled must be a boolean")
+
+        for hour in (start_hour, stop_hour):
+            if type(hour) is not int or not 0 <= hour <= 23:
+                raise ValueError("Hour must be between 0 and 23")
+
+        for minute in (start_minute, stop_minute):
+            if type(minute) is not int or not 0 <= minute <= 59:
+                raise ValueError("Minute must be between 0 and 59")
+
+        response = await self.request(
+            CMD_TIMER,
+            timer,
+            int(enabled),
+            bytes([start_hour, start_minute]),
+            bytes([stop_hour, stop_minute]),
+        )
+
+        if response != [b"\x01"]:
+            raise SmartLightError(
+                f"Timer {timer} command not acknowledged"
+            )
+
+    async def disable_timer(self, timer: int) -> None:
+        """Disable one internal timer."""
+        await self.set_timer(timer, False, 18, 0, 6, 0)
+
+    async def sync_time(self, hour: int, minute: int) -> None:
+        """Synchronize the internal clock."""
+        if type(hour) is not int or not 0 <= hour <= 23:
+            raise ValueError("Hour must be between 0 and 23")
+
+        if type(minute) is not int or not 0 <= minute <= 59:
+            raise ValueError("Minute must be between 0 and 59")
+
+        response = await self.request(
+            CMD_TIME_SYNC,
+            bytes([hour, minute]),
+        )
+
+        if response != [b"\x01"]:
+            raise SmartLightError(
+                "Time synchronization not acknowledged"
+            )

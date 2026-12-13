@@ -34,6 +34,11 @@
       "speed": {
         "name": "Hastighet"
       }
+    },
+    "button": {
+      "disable_internal_timers": {
+        "name": "Deaktiver interne tidsur"
+      }
     }
   }
 }

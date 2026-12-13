@@ -19,6 +19,9 @@ i den originale fastvaren.
   - Fade-in/Fade-out
   - Steady-on
   - Twinkle-Flash
+- Deaktivering av begge interne tidsur
+- Automatisk klokkesynkronisering
+- Automatisk gjenopprettingssynkronisering
 - Automatisk overvåking av tilgjengelighet
 - Lagring av sist bekreftede innstillinger
 - Mulighet for å endre IP-adresse
@@ -71,8 +74,11 @@ Når repositoryet er offentlig tilgjengelig:
 6. Velg ønsket enhetsnavn.
 7. Fullfør konfigurasjonen.
 
-Integrasjonen oppretter en lysentitet og en
-nummerentitet for animasjonshastighet.
+Integrasjonen oppretter tre entiteter:
+
+- Lys: av/på, lysstyrke og lyseffekter.
+- Nummer: animasjonshastighet fra 0 til 100 %.
+- Knapp: Deaktiver interne tidsur.
 
 ## Viktige begrensninger
 
@@ -92,8 +98,80 @@ integrasjonen anser juletreet som påslått.
 Integrasjonen endrer ikke fastvaren og sender
 ingen lysstyringskommandoer ved oppstart.
 
-Deaktiver eventuelle tidsstyringer i den originale
-appen dersom Home Assistant skal styre juletreet.
+## Interne tidsur
+
+Bruk knappen Deaktiver interne tidsur for å deaktivere
+begge tidsurene som er lagret i enheten.
+
+Begge tidsur erstattes med deaktiverte standardinnstillinger
+(18:00 til 06:00). Tidligere tidsinnstillinger beholdes ikke.
+
+Bruk automasjoner i Home Assistant til tidsstyring.
+Tidsur som aktiveres på nytt i originalappen, kan fungere
+uavhengig av Home Assistant.
+
+## Automatisk klokkesynkronisering
+
+Enhetens klokke synkroniseres:
+
+- Ved første planlagte anledning etter oppstart.
+- Hvert tiende minutt, ved sekund 30.
+- Etter vellykket gjenoppretting etter kommunikasjonsfeil.
+- Uavhengig av om juletreet er på eller av.
+
+Klokkesynkronisering forsøkes mellom sekund 25 og 35
+i det planlagte minuttet. Mislykkede forsøk gjentas
+ved et senere egnet minutt.
+
+Enheten bekrefter kommandoen med timer og minutter,
+men tilbyr ikke direkte avlesning av klokken.
+Nøyaktighet på sekundnivå kan ikke garanteres.
+
+## Gjenopprettingssynkronisering
+
+Etter en registrert kommunikasjonsfeil, når enheten
+tidligere er identifisert, utfører integrasjonen
+gjenoppretting når kommunikasjonen kommer tilbake.
+
+Gjenopprettingen utføres i følgende rekkefølge:
+
+1. Kontroller enhetens identitet.
+2. Deaktiver internt tidsur 1.
+3. Deaktiver internt tidsur 2.
+4. Velg Steady-on.
+5. Sett lysstyrken til 100 %.
+6. Oppdater og lagre bekreftet lystilstand.
+7. Planlegg klokkesynkronisering.
+
+**Viktig:** Gjenoppretting slår bevisst på juletreet,
+selv om det tidligere var avslått. Dette gjelder også
+ved nettverksbrudd uten strømbrudd.
+
+Animasjonshastigheten endres ikke under gjenoppretting.
+
+Ved feil gjentas hele gjenopprettingssekvensen.
+Automatiske forsøk har en ventetid på 30 sekunder
+etter mislykket gjenoppretting. Manuelle kommandoer
+kan starte gjenoppretting tidligere.
+
+En ordinær omstart av Home Assistant utløser ikke
+gjenoppretting.
+
+## Permanent tilstandslagring
+
+Integrasjonen lagrer sist bekreftede av/på-tilstand,
+lysstyrke, lyseffekt og animasjonshastighet.
+
+Verdiene gjenopprettes når Home Assistant starter på nytt,
+uten at lysstyringskommandoer sendes på nytt til enheten.
+
+Mislykket lagring forsøkes på nytt ved senere vellykkede
+operasjoner eller tilgjengelighetskontroller. Dersom
+Home Assistant stopper før vellykket lagring, kan de
+nyeste innstillingene gå tapt.
+
+Lagrede innstillinger er antatt tilstand, ikke verifisert
+fysisk tilstand.
 
 ## Nettverkssikkerhet
 
@@ -119,8 +197,12 @@ Visningsnavnet i Home Assistant kan endres trygt.
 Hver TCP-forespørsel har en tidsgrense på fem sekunder.
 Opprydding av forbindelsen kan kreve ett ekstra sekund.
 
-Kommandoer gjentas ikke automatisk. En kommunikasjonsfeil
-betyr ikke nødvendigvis at kommandoen ikke ble utført.
+Enkeltstående manuelle styringskommandoer sendes ikke
+automatisk på nytt. Gjenoppretting og klokkesynkronisering
+har egne mekanismer for nye forsøk.
+
+En kommunikasjonsfeil betyr ikke nødvendigvis at
+kommandoen ikke ble utført.
 
 Justering av lysstyrken sender også valgt lyseffekt,
 noe som kan føre til at animasjonen starter på nytt.
@@ -135,10 +217,32 @@ og eldre Home Assistant-versjoner er ikke verifisert.
 
 ## Testing
 
-Prosjektet inneholder 87 automatiserte tester
-som dekker protokollhåndtering, konfigurasjon,
-tilgjengelighet, feilhåndtering, samtidige
-operasjoner og permanent lagring.
+Prosjektet inneholder 188 automatiserte tester
+som dekker:
+
+- TCP-protokoll og validering av kommandobekreftelser.
+- Konfigurasjon og identitetskontroll.
+- Tilgjengelighet og gjenoppretting.
+- Kommandoer for interne tidsur.
+- Klokkesynkronisering og overgang til sommer- og vintertid.
+- Samtidige operasjoner og kansellering.
+- Permanent lagring og håndtering av lagringsfeil.
+- Entitetsfunksjoner og konsistente oversettelser.
+- Integrasjonens livssyklus og tidsplanlegging.
+
+Fysiske tester på én kompatibel enhet har verifisert:
+
+- Alle 13 planlagte lysstyringskontroller.
+- Deaktivering av begge interne tidsur.
+- Bekreftelser på periodisk klokkesynkronisering.
+- Klokkesynkronisering etter omstart av Home Assistant.
+- Gjenoppretting av lagret tilstand etter omstart.
+- Uendret fysisk lystilstand under omstart.
+
+Den endelige gjenopprettingsfunksjonen er testet automatisk,
+men den dedikerte fysiske avbruddstesten ble utelatt.
+Tidsplanlegging ved ekstreme forsinkelser i hendelsesløkken
+er ikke fullstendig verifisert.
 
 ## Feilrapportering
 

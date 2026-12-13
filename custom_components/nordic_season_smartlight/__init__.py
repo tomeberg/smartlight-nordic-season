@@ -9,7 +9,7 @@ from .storage import SmartLightStorage
 
 PLATFORMS = [
     Platform.LIGHT,
-    Platform.NUMBER,
+    Platform.NUMBER, Platform.BUTTON,
 ]
 
 
@@ -29,6 +29,8 @@ async def async_setup_entry(
         entry, PLATFORMS
     )
 
+    coordinator.async_start_time_sync()
+
     return True
 
 
@@ -38,9 +40,14 @@ async def async_unload_entry(
 ) -> bool:
     """Unload Nordic Season SmartLight."""
 
-    return await hass.config_entries.async_unload_platforms(
+    unload_ok = await hass.config_entries.async_unload_platforms(
         entry, PLATFORMS
     )
+
+    if unload_ok:
+        await entry.runtime_data.async_stop_time_sync()
+
+    return unload_ok
 
 
 async def async_remove_entry(

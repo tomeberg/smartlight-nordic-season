@@ -3,7 +3,7 @@
 import unittest
 
 from types import SimpleNamespace
-from unittest.mock import AsyncMock, patch
+from unittest.mock import AsyncMock, Mock, patch
 
 from homeassistant.exceptions import ConfigEntryNotReady
 
@@ -33,7 +33,9 @@ class TestLifecycle(unittest.IsolatedAsyncioTestCase):
         )
 
         self.coordinator = SimpleNamespace(
-            async_config_entry_first_refresh=AsyncMock()
+            async_config_entry_first_refresh=AsyncMock(),
+            async_start_time_sync=Mock(),
+            async_stop_time_sync=AsyncMock(),
         )
 
     async def test_successful_setup(self):
@@ -60,6 +62,8 @@ class TestLifecycle(unittest.IsolatedAsyncioTestCase):
                 self.entry, PLATFORMS
             )
 
+        self.coordinator.async_start_time_sync.assert_called_once_with()
+
     async def test_unavailable_at_startup(self):
         self.coordinator.async_config_entry_first_refresh\
             .side_effect = ConfigEntryNotReady(
@@ -80,7 +84,10 @@ class TestLifecycle(unittest.IsolatedAsyncioTestCase):
         self.hass.config_entries.async_forward_entry_setups\
             .assert_not_awaited()
 
+        self.coordinator.async_start_time_sync.assert_not_called()
+
     async def test_successful_unload(self):
+        self.entry.runtime_data = self.coordinator
         result = await async_unload_entry(
             self.hass, self.entry
         )
@@ -92,7 +99,10 @@ class TestLifecycle(unittest.IsolatedAsyncioTestCase):
                 self.entry, PLATFORMS
             )
 
+        self.coordinator.async_stop_time_sync.assert_awaited_once_with()
+
     async def test_failed_unload(self):
+        self.entry.runtime_data = self.coordinator
         self.hass.config_entries.async_unload_platforms\
             .return_value = False
 
@@ -101,9 +111,14 @@ class TestLifecycle(unittest.IsolatedAsyncioTestCase):
         )
 
         self.assertFalse(result)
+        self.coordinator.async_stop_time_sync.assert_not_awaited()
 
     async def test_setup_order(self):
         events = []
+
+        self.coordinator.async_start_time_sync.side_effect = (
+            lambda: events.append("time_sync")
+        )
 
         async def refresh():
             events.append("refresh")
@@ -131,8 +146,25 @@ class TestLifecycle(unittest.IsolatedAsyncioTestCase):
 
         self.assertEqual(
             events,
-            ["refresh", "platforms"],
+            ["refresh", "platforms", "time_sync"],
         )
+
+
+    async def test_failed_platform_setup(self):
+        self.hass.config_entries.async_forward_entry_setups.side_effect = (
+            RuntimeError("Platform setup failed")
+        )
+
+        with patch(
+            BASE + ".SmartLightCoordinator",
+            return_value=self.coordinator,
+        ):
+            with self.assertRaises(RuntimeError):
+                await async_setup_entry(
+                    self.hass, self.entry
+                )
+
+        self.coordinator.async_start_time_sync.assert_not_called()
 
 
 if __name__ == "__main__":

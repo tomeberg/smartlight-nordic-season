@@ -34,6 +34,11 @@
       "speed": {
         "name": "Speed"
       }
+    },
+    "button": {
+      "disable_internal_timers": {
+        "name": "Disable internal timers"
+      }
     }
   }
 }

@@ -11,6 +11,16 @@ This project follows Semantic Versioning.
 
 - Native Home Assistant light entity.
 - Animation speed control using a number entity.
+- Configuration button to disable both internal timers.
+- Automatic clock synchronization at startup and every
+  ten minutes, including when the light is off.
+- Clock synchronization retry handling.
+- Automatic recovery synchronization after communication
+  failures.
+- Recovery disables both timers, selects Steady-on and
+  sets brightness to 100%.
+- Persistent state restoration without lighting commands
+  during ordinary Home Assistant restarts.
 - Local TCP communication on port 8899.
 - On/off control and brightness adjustment.
 - Support for all four original lighting effects.
@@ -27,7 +37,7 @@ This project follows Semantic Versioning.
 - HACS repository validation workflow.
 - Automated release packaging with SHA256 checksums.
 - English and Norwegian documentation.
-- 87 automated tests.
+- 188 automated tests.
 
 ### Security and reliability
 
@@ -49,6 +59,16 @@ This project follows Semantic Versioning.
 - Handle cancellation during connection closure.
 - Preserve original errors if transport abort fails.
 - Improved timeout and connection recovery tests.
+- Serialized manual commands, recovery and clock synchronization.
+- Full recovery retry after incomplete recovery.
+- Automatic recovery cooldown following failed attempts.
+- Duplicate clock synchronization attempt protection.
+- Clock synchronization task cancellation during shutdown.
+- Daylight-saving transition tests.
+- Persistent storage failure handling and retry.
+- Improved entity and translation consistency tests.
+- Physical lighting, timer disable, clock acknowledgement
+  and restart persistence verification.
 
 ### Known limitations
 
@@ -57,6 +77,15 @@ This project follows Semantic Versioning.
 - Animation speed requires the light to be considered on.
 - Compatibility with other hardware revisions is unverified.
 - Home Assistant versions older than 2026.12.2 are untested.
+- Recovery deliberately turns the light on after an observed
+  communication failure, including network-only interruptions.
+- Recovery does not change animation speed.
+- Disabling internal timers overwrites previous timer schedules.
+- The device does not provide direct clock readback.
+- Exact second-level clock accuracy is not guaranteed.
+- The final dedicated physical recovery test was omitted.
+- Extreme event-loop delays affecting clock scheduling
+  have not been fully verified.
 
 ### Distribution status
 

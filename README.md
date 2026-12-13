@@ -19,6 +19,9 @@ modifications to the original firmware.
   - Fade-in/Fade-out
   - Steady-on
   - Twinkle-Flash
+- Disable both internal device timers
+- Automatic device clock synchronization
+- Automatic recovery synchronization
 - Automatic availability monitoring
 - Persistent last-known settings
 - Network address reconfiguration
@@ -70,8 +73,11 @@ Once the repository is publicly available:
 6. Choose a device name.
 7. Submit the configuration.
 
-The integration creates a light entity and a number
-entity for animation speed.
+The integration creates three entities:
+
+- Light: on/off, brightness and lighting effects.
+- Number: animation speed from 0 to 100%.
+- Button: Disable internal timers.
 
 ## Important limitations
 
@@ -90,8 +96,80 @@ considers the light to be on.
 The integration does not modify the device firmware
 or send lighting commands during startup.
 
-Disable timers configured in the original app if Home
-Assistant is intended to manage the lighting schedule.
+## Internal timers
+
+Use the Disable internal timers button to disable both
+timers stored in the device.
+
+This replaces both timer schedules with disabled default
+schedules (18:00 to 06:00). Previous timer settings are
+not preserved.
+
+Use Home Assistant automations to manage lighting schedules.
+Timers enabled again through the original app may operate
+independently of Home Assistant.
+
+## Automatic clock synchronization
+
+The device clock is synchronized:
+
+- At the first scheduled opportunity after integration startup.
+- Every ten minutes, at second 30.
+- After successful recovery from a communication failure.
+- Regardless of whether the light is on or off.
+
+Clock synchronization is attempted within seconds 25 to 35
+of the scheduled minute. Failed attempts are retried at
+a subsequent eligible minute.
+
+The device acknowledges the hour and minute command but
+does not provide direct clock readback. Exact second-level
+clock accuracy cannot be guaranteed.
+
+## Recovery synchronization
+
+After an observed communication failure following successful
+device identification, the integration performs recovery
+when communication becomes available again.
+
+The recovery sequence:
+
+1. Verify device identity.
+2. Disable internal timer 1.
+3. Disable internal timer 2.
+4. Select Steady-on.
+5. Set brightness to 100%.
+6. Update and persist the acknowledged lighting state.
+7. Schedule clock synchronization.
+
+**Important:** Recovery deliberately turns the light on,
+even if it was previously off. This also applies to a
+network interruption without a device power interruption.
+
+Animation speed is not changed during recovery.
+
+If recovery fails, the entire recovery sequence is retried.
+Automatic recovery attempts have a 30-second cooldown
+following a failed attempt. Manual commands may initiate
+recovery sooner.
+
+An ordinary Home Assistant restart does not trigger recovery.
+
+## Persistent state
+
+The integration stores the last acknowledged on/off state,
+brightness, lighting effect and animation speed.
+
+These values are restored when Home Assistant restarts,
+without reapplying lighting commands to the device.
+
+Failed storage writes are retried during subsequent
+successful operations or availability checks. If Home
+Assistant stops before a successful write, the latest
+settings may not be preserved.
+
+Stored settings are assumed state, not verified physical
+device state.
 
 ## Network security
 
@@ -117,9 +195,12 @@ Changing its display name in Home Assistant is safe.
 Each TCP request has a five-second timeout.
 Connection cleanup may require one additional second.
 
-Commands are not automatically retried. A communication
-timeout does not necessarily mean that the device
-failed to execute the command.
+Individual manual control commands are not automatically
+replayed. Recovery and clock synchronization have their own
+retry mechanisms.
+
+A communication timeout does not necessarily mean that the
+device failed to execute the command.
 
 Adjusting brightness also sends the selected lighting
 effect, which may restart the animation.
@@ -134,9 +215,31 @@ Home Assistant versions has not been verified.
 
 ## Testing
 
-The project includes 87 automated tests covering protocol
-handling, configuration, availability, error recovery,
-concurrent operations and persistent storage.
+The project includes 188 automated tests covering:
+
+- TCP protocol and acknowledgement validation.
+- Configuration and device identity verification.
+- Availability monitoring and recovery.
+- Internal timer commands.
+- Clock synchronization and daylight-saving transitions.
+- Concurrent operations and cancellation.
+- Persistent storage and storage failure recovery.
+- Entity behavior and translation consistency.
+- Integration lifecycle and scheduler behavior.
+
+Physical testing on one compatible device has verified:
+
+- All 13 planned lighting control checks.
+- Disabling both internal timers.
+- Periodic clock synchronization acknowledgements.
+- Clock synchronization after Home Assistant restart.
+- Persistent state restoration after restart.
+- Unchanged physical lighting during restart.
+
+The final recovery implementation was tested automatically,
+but its dedicated physical interruption test was omitted.
+Clock scheduling under extreme event-loop delays has not
+been fully verified.
 
 ## Support
 
