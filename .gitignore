@@ -43,5 +43,6 @@ backups/
 dist/
 .storage/
 
-# Original branding - distribution rights pending
-/custom_components/nordic_season_smartlight/brand/
+# Public integration branding
+/custom_components/nordic_season_smartlight/brand/*
+!/custom_components/nordic_season_smartlight/brand/icon.png

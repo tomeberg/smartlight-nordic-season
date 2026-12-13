@@ -39,7 +39,7 @@ A DHCP reservation is recommended.
 
 ## Installation using HACS
 
-Once the repository is publicly available:
+To install the integration using HACS:
 
 1. Open HACS in Home Assistant.
 2. Open the three-dot menu.

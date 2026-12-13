@@ -61,6 +61,7 @@ jobs:
               "const.py",
               "coordinator.py",
               "button.py",
+              "brand/icon.png",
               "light.py",
               "manifest.json",
               "number.py",

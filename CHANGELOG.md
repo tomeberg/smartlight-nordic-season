@@ -89,6 +89,6 @@ This project follows Semantic Versioning.
 
 ### Distribution status
 
-- Public distribution is pending logo permission.
+- An independent integration icon is included.
+- The original Nordic Season logo is excluded pending permission.
 - HACS validation requires a public repository.
-- The original logo is excluded from the source repository.

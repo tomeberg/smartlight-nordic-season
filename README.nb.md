@@ -40,7 +40,7 @@ DHCP-reservasjon av IP-adressen anbefales.
 
 ## Installasjon med HACS
 
-Når repositoryet er offentlig tilgjengelig:
+Slik installerer du integrasjonen med HACS:
 
 1. Åpne HACS i Home Assistant.
 2. Trykk på menyen med tre prikker.
