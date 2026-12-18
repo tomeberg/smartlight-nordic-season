@@ -129,15 +129,21 @@ class TestTimeSync(unittest.IsolatedAsyncioTestCase):
         self.client.sync_time.assert_not_awaited()
         self.assertTrue(c._time_sync_pending)
 
-    async def test_recovery_pending(self):
+    async def test_reconnect_rearms_clock_only(self):
         c = self.coordinator
-        c._recovery_pending = True
-
-        await self.tick()
-
-        self.client.identify.assert_not_awaited()
-        self.client.sync_time.assert_not_awaited()
+        c._time_sync_pending = False
+        self.client.identify.side_effect = SmartLightError("Offline")
+        await c.async_refresh()
+        self.client.identify.side_effect = None
+        self.client.reset_mock()
+        await c.async_refresh()
         self.assertTrue(c._time_sync_pending)
+        await self.tick(12, 3)
+        self.client.sync_time.assert_awaited_once_with(12, 3)
+        self.client.disable_timer.assert_not_awaited()
+        self.client.set_effect.assert_not_awaited()
+        self.client.set_brightness.assert_not_awaited()
+        self.assertFalse(c._time_sync_pending)
 
     async def test_retry_after_failed_ack(self):
         c = self.coordinator

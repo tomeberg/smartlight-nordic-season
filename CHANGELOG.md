@@ -5,6 +5,17 @@ will be documented in this file.
 
 This project follows Semantic Versioning.
 
+## [1.0.1] - Unreleased
+
+### Fixed
+
+- Reconnection now checks identity and restores availability without
+  turning lights on, changing effects or brightness, or resetting timers.
+- Preserve the last acknowledged settings after failed or cancelled
+  commands. Keep successful parts of a multi-command operation.
+- Only the explicit Disable internal timers button clears both schedules.
+  Clock synchronization resumes independently after reconnection.
+
 ## [1.0.0]
 
 ### Added

@@ -21,7 +21,7 @@ i den originale fastvaren.
   - Twinkle-Flash
 - Deaktivering av begge interne tidsur
 - Automatisk klokkesynkronisering
-- Automatisk gjenopprettingssynkronisering
+- Automatisk gjenoppkobling uten å endre lys eller tidsur
 - Automatisk overvåking av tilgjengelighet
 - Lagring av sist bekreftede innstillinger
 - Mulighet for å endre IP-adresse
@@ -106,9 +106,12 @@ begge tidsurene som er lagret i enheten.
 Begge tidsur erstattes med deaktiverte standardinnstillinger
 (18:00 til 06:00). Tidligere tidsinnstillinger beholdes ikke.
 
-Bruk automasjoner i Home Assistant til tidsstyring.
-Tidsur som aktiveres på nytt i originalappen, kan fungere
-uavhengig av Home Assistant.
+Vi anbefaler å samle tidsstyringen i Home Assistant. Da kan
+samme automasjon ta hensyn til dagslys, tilstedeværelse og
+nattmodus. Et aktivt tidsur i kontrollboksen kan slå på lyset
+selv om Home Assistant har slått det av. Trykk på knappen én
+gang hvis du vil bruke bare Home Assistant til tidsstyring.
+Hvis du heller vil beholde tidsurene, lar du knappen være urørt.
 
 ## Automatisk klokkesynkronisering
 
@@ -127,35 +130,16 @@ Enheten bekrefter kommandoen med timer og minutter,
 men tilbyr ikke direkte avlesning av klokken.
 Nøyaktighet på sekundnivå kan ikke garanteres.
 
-## Gjenopprettingssynkronisering
+## Etter et nettbrudd
 
-Etter en registrert kommunikasjonsfeil, når enheten
-tidligere er identifisert, utfører integrasjonen
-gjenoppretting når kommunikasjonen kommer tilbake.
+Når kontrollboksen svarer igjen og identiteten er bekreftet,
+blir enhetene tilgjengelige. Home Assistant beholder de siste
+bekreftede verdiene. En kommando som mangler bekreftelse,
+kan ha blitt utført, så faktisk tilstand kan avvike.
 
-Gjenopprettingen utføres i følgende rekkefølge:
-
-1. Kontroller enhetens identitet.
-2. Deaktiver internt tidsur 1.
-3. Deaktiver internt tidsur 2.
-4. Velg Steady-on.
-5. Sett lysstyrken til 100 %.
-6. Oppdater og lagre bekreftet lystilstand.
-7. Planlegg klokkesynkronisering.
-
-**Viktig:** Gjenoppretting slår bevisst på juletreet,
-selv om det tidligere var avslått. Dette gjelder også
-ved nettverksbrudd uten strømbrudd.
-
-Animasjonshastigheten endres ikke under gjenoppretting.
-
-Ved feil gjentas hele gjenopprettingssekvensen.
-Automatiske forsøk har en ventetid på 30 sekunder
-etter mislykket gjenoppretting. Manuelle kommandoer
-kan starte gjenoppretting tidligere.
-
-En ordinær omstart av Home Assistant utløser ikke
-gjenoppretting.
+Gjenoppkobling endrer verken lys, effekt, hastighet eller tidsur.
+Bare klokkesynkroniseringen gjenopptas automatisk. Knappen
+for tidsur må aktiveres uttrykkelig, også etter et nettbrudd.
 
 ## Permanent tilstandslagring
 
@@ -197,9 +181,7 @@ Visningsnavnet i Home Assistant kan endres trygt.
 Hver TCP-forespørsel har en tidsgrense på fem sekunder.
 Opprydding av forbindelsen kan kreve ett ekstra sekund.
 
-Enkeltstående manuelle styringskommandoer sendes ikke
-automatisk på nytt. Gjenoppretting og klokkesynkronisering
-har egne mekanismer for nye forsøk.
+Integrasjonen gjentar ikke lys- eller tidsurkommandoer automatisk.
 
 En kommunikasjonsfeil betyr ikke nødvendigvis at
 kommandoen ikke ble utført.
@@ -217,8 +199,7 @@ og eldre Home Assistant-versjoner er ikke verifisert.
 
 ## Testing
 
-Prosjektet inneholder 188 automatiserte tester
-som dekker:
+De automatiserte testene dekker:
 
 - TCP-protokoll og validering av kommandobekreftelser.
 - Konfigurasjon og identitetskontroll.
@@ -239,8 +220,9 @@ Fysiske tester på én kompatibel enhet har verifisert:
 - Gjenoppretting av lagret tilstand etter omstart.
 - Uendret fysisk lystilstand under omstart.
 
-Den endelige gjenopprettingsfunksjonen er testet automatisk,
-men den dedikerte fysiske avbruddstesten ble utelatt.
+Automatiske tester simulerer nettbrudd. Gjenoppkobling i
+denne versjonen er ennå ikke testet på en fysisk kontrollboks.
+
 Tidsplanlegging ved ekstreme forsinkelser i hendelsesløkken
 er ikke fullstendig verifisert.
 
