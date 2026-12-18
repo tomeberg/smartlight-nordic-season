@@ -16,14 +16,6 @@ BASE = (
     "custom_components.nordic_season_smartlight.coordinator"
 )
 
-RECOVERY_COMMANDS = [
-    call.disable_timer(1),
-    call.disable_timer(2),
-    call.set_effect("Steady-on"),
-    call.set_brightness(255),
-]
-
-
 class TestConcurrency(unittest.IsolatedAsyncioTestCase):
 
     async def asyncSetUp(self):
@@ -98,7 +90,6 @@ class TestConcurrency(unittest.IsolatedAsyncioTestCase):
         await c.async_refresh()
 
         self.assertFalse(c.last_update_success)
-        self.assertTrue(c._recovery_pending)
 
         self.client.identify.side_effect = None
         self.client.reset_mock()
@@ -400,11 +391,12 @@ class TestConcurrency(unittest.IsolatedAsyncioTestCase):
         started = asyncio.Event()
         release = asyncio.Event()
 
-        async def effect(value):
+        async def identify():
             started.set()
             await release.wait()
+            return self.identity
 
-        self.client.set_effect.side_effect = effect
+        self.client.identify.side_effect = identify
 
         recovery = self.start(c.async_refresh())
 
@@ -424,11 +416,10 @@ class TestConcurrency(unittest.IsolatedAsyncioTestCase):
 
         self.assertEqual(
             self.commands(),
-            RECOVERY_COMMANDS + [call.turn_off()],
+            [call.turn_off()],
         )
 
         self.assertFalse(c.is_on)
-        self.assertFalse(c._recovery_pending)
         self.assertTrue(c.last_update_success)
         self.assertFalse(c._operation_lock.locked())
 
@@ -443,11 +434,12 @@ class TestConcurrency(unittest.IsolatedAsyncioTestCase):
         started = asyncio.Event()
         release = asyncio.Event()
 
-        async def effect(value):
+        async def identify():
             started.set()
             await release.wait()
+            return self.identity
 
-        self.client.set_effect.side_effect = effect
+        self.client.identify.side_effect = identify
 
         first = self.start(c.async_refresh())
 
@@ -463,10 +455,9 @@ class TestConcurrency(unittest.IsolatedAsyncioTestCase):
         await self.finish(first, second)
 
         self.assertEqual(
-            self.commands(), RECOVERY_COMMANDS
+            self.commands(), []
         )
 
-        self.assertFalse(c._recovery_pending)
         self.assertTrue(c.last_update_success)
         self.assertFalse(c._operation_lock.locked())
 
@@ -477,7 +468,7 @@ class TestConcurrency(unittest.IsolatedAsyncioTestCase):
         await c.async_disable_timers()
 
         self.assertEqual(
-            self.commands(), RECOVERY_COMMANDS
+            self.commands(), [call.disable_timer(1), call.disable_timer(2)]
         )
 
         self.assertEqual(
@@ -486,9 +477,8 @@ class TestConcurrency(unittest.IsolatedAsyncioTestCase):
         )
 
         self.assertTrue(c.last_update_success)
-        self.assertFalse(c._recovery_pending)
-        self.assertTrue(c.is_on)
-        self.assertEqual(c.brightness, 255)
+        self.assertIsNone(c.is_on)
+        self.assertIsNone(c.brightness)
 
 
 if __name__ == "__main__":

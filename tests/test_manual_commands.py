@@ -33,7 +33,6 @@ class TestManualCommands(unittest.IsolatedAsyncioTestCase):
         await c.async_refresh()
 
         self.assertFalse(c.last_update_success)
-        self.assertTrue(c._recovery_pending)
 
         self.client.identify.side_effect = None
         self.client.reset_mock()
@@ -78,29 +77,28 @@ class TestManualCommands(unittest.IsolatedAsyncioTestCase):
         self.assertFalse(c.last_update_success)
         self.client.set_speed.assert_not_awaited()
 
-    async def test_recovery_error_reported_correctly(self):
+    async def test_off_after_outage_does_not_depend_on_timers(self):
         c = self.coordinator
         c.is_on = True
-
         await self.disconnect()
+        self.client.disable_timer.side_effect = SmartLightError("Missing ACK")
+        await c.async_turn_off()
+        self.assertEqual(self.client.mock_calls, [call.identify(), call.turn_off()])
+        self.assertFalse(c.is_on)
+        self.assertTrue(c.last_update_success)
 
-        self.client.disable_timer.side_effect = (
-            SmartLightError("Missing ACK")
-        )
-
-        with self.assertRaisesRegex(
-            HomeAssistantError, "recovery failed"
-        ):
-            await c.async_turn_off()
-
-        self.assertTrue(c.is_on)
-        self.assertTrue(c._recovery_pending)
-        self.assertFalse(c.last_update_success)
-        self.client.turn_off.assert_not_awaited()
+    async def test_speed_after_outage_cannot_turn_on_light(self):
+        c = self.coordinator
+        c.is_on = False
+        await self.disconnect()
+        with self.assertRaises(HomeAssistantError):
+            await c.async_set_speed(128)
+        self.assertEqual(self.client.mock_calls, [])
+        self.assertFalse(c.is_on)
 
     async def test_speed_after_recovery_checks_identity_once(self):
         c = self.coordinator
-        c.is_on = False
+        c.is_on = True
 
         await self.disconnect()
         await c.async_set_speed(128)
@@ -111,7 +109,6 @@ class TestManualCommands(unittest.IsolatedAsyncioTestCase):
         self.assertTrue(c.is_on)
         self.assertEqual(c.speed, 128)
         self.assertTrue(c.last_update_success)
-        self.assertFalse(c._recovery_pending)
 
     async def test_timer_button_restores_availability(self):
         c = self.coordinator
@@ -127,10 +124,12 @@ class TestManualCommands(unittest.IsolatedAsyncioTestCase):
 
         self.assertTrue(c.last_update_success)
         self.assertIsNone(c.last_exception)
-        self.assertFalse(c._recovery_pending)
-        self.assertTrue(c.is_on)
-        self.assertEqual(c.brightness, 255)
-        self.assertEqual(c.effect, "Steady-on")
+        self.assertIsNone(c.is_on)
+        self.assertIsNone(c.brightness)
+        self.assertIsNone(c.effect)
+        self.assertEqual(self.client.mock_calls, [
+            call.identify(), call.disable_timer(1), call.disable_timer(2)
+        ])
 
     async def test_timer_button_partial_failure(self):
         c = self.coordinator
@@ -158,9 +157,13 @@ class TestManualCommands(unittest.IsolatedAsyncioTestCase):
         )
 
         self.assertFalse(c.last_update_success)
-        self.assertTrue(c._recovery_pending)
         self.assertIsNotNone(c.last_exception)
         self.assertEqual(c._state_snapshot(), before)
+
+        self.client.reset_mock()
+        await c.async_refresh()
+        self.assertEqual(self.client.mock_calls, [call.identify()])
+        self.assertTrue(c.last_update_success)
 
     async def test_successful_command_clears_error(self):
         c = self.coordinator
@@ -186,7 +189,6 @@ class TestManualCommands(unittest.IsolatedAsyncioTestCase):
 
         self.assertTrue(c.last_update_success)
         self.assertIsNone(c.last_exception)
-        self.assertFalse(c._recovery_pending)
 
 
 if __name__ == "__main__":

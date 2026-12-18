@@ -283,7 +283,7 @@ class TestCoordinator(unittest.IsolatedAsyncioTestCase):
         with self.assertRaises(HomeAssistantError):
             await self.coordinator.async_turn_off()
 
-        self.assertIsNone(self.coordinator.is_on)
+        self.assertTrue(self.coordinator.is_on)
         self.assertFalse(
             self.coordinator.last_update_success
         )
@@ -299,7 +299,7 @@ class TestCoordinator(unittest.IsolatedAsyncioTestCase):
         with self.assertRaises(HomeAssistantError):
             await self.coordinator.async_set_speed(255)
 
-        self.assertIsNone(self.coordinator.speed)
+        self.assertEqual(self.coordinator.speed, 128)
         self.assertTrue(self.coordinator.is_on)
 
     async def test_light_brightness_mapping(self):
@@ -526,9 +526,9 @@ class TestCoordinator(unittest.IsolatedAsyncioTestCase):
 
         stored = await c.storage.async_load()
 
-        self.assertIsNone(stored["is_on"])
-        self.assertIsNone(stored["brightness"])
-        self.assertIsNone(stored["effect"])
+        self.assertTrue(stored["is_on"])
+        self.assertEqual(stored["brightness"], 128)
+        self.assertEqual(stored["effect"], "Steady-on")
         self.assertIsNone(stored["speed"])
 
     async def test_successful_command_restores_availability(self):

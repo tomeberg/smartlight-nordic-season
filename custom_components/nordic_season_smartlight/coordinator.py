@@ -3,7 +3,6 @@
 import asyncio
 import logging
 from datetime import timedelta
-from time import monotonic
 
 from homeassistant.const import CONF_HOST, CONF_NAME, CONF_PORT
 from homeassistant.exceptions import HomeAssistantError
@@ -64,11 +63,6 @@ class SmartLightCoordinator(DataUpdateCoordinator):
         self._last_time_sync_attempt_minute = None
         self._time_sync_stopping = True
 
-        self._recovery_pending = False
-        self._recovery_completed = set()
-        self._recovery_retry_at = 0.0
-        self._identity_verified_once = False
-
         self.is_on = None
         self.brightness = None
         self.effect = None
@@ -100,34 +94,20 @@ class SmartLightCoordinator(DataUpdateCoordinator):
 
 
     async def _async_update_data(self):
-        """Check availability and perform pending recovery."""
+        """Check identity without changing lights or timers."""
         async with self._operation_lock:
             try:
                 identity = await self._verify_identity()
-                self._identity_verified_once = True
-
                 if not self.last_update_success:
                     self._time_sync_pending = True
 
-                if self._recovery_pending:
-                    remaining = (
-                        self._recovery_retry_at - monotonic()
-                    )
-
-                    if remaining > 0:
-                        raise UpdateFailed(
-                            "SmartLight recovery waiting for retry",
-                            retry_after=remaining,
-                        )
-
-                await self._async_recover_locked()
                 await self._async_save_state()
 
                 self.last_exception = None
                 return identity
 
             except SmartLightError as error:
-                self._mark_recovery_pending()
+                self._time_sync_pending = True
                 raise UpdateFailed(str(error)) from error
 
     async def _verify_identity(self):
@@ -149,33 +129,17 @@ class SmartLightCoordinator(DataUpdateCoordinator):
 
 
     async def _verify_before_command(self):
-        """Verify identity and complete pending recovery."""
+        """Verify identity before sending only the requested command."""
         try:
             await self._verify_identity()
-            self._identity_verified_once = True
 
         except SmartLightError as error:
-            self._mark_recovery_pending()
+            self._time_sync_pending = True
             self.async_set_update_error(error)
 
             raise HomeAssistantError(
                 f"SmartLight identity check failed: {error}"
             ) from error
-
-        recovery_needed = self._recovery_pending
-
-        try:
-            await self._async_recover_locked()
-
-        except SmartLightError as error:
-            self._mark_recovery_pending()
-            self.async_set_update_error(error)
-
-            raise HomeAssistantError(
-                f"SmartLight recovery failed: {error}"
-            ) from error
-
-        return recovery_needed
 
     def _mark_command_success(self):
         """Clear errors after acknowledged communication."""
@@ -215,16 +179,8 @@ class SmartLightCoordinator(DataUpdateCoordinator):
             await function(*args)
             self._mark_command_success()
 
-        except asyncio.CancelledError:
-            self.is_on = None
-            self.brightness = None
-            self.effect = None
-            self.speed = None
-            self._publish_state()
-            raise
-
         except SmartLightError as error:
-            self._mark_recovery_pending()
+            self._time_sync_pending = True
             self.async_set_update_error(error)
 
             raise HomeAssistantError(
@@ -260,29 +216,16 @@ class SmartLightCoordinator(DataUpdateCoordinator):
                 # The device has no readable light state.
                 # Always send explicit turn-on commands.
                 if target_effect in EFFECTS:
-                    try:
-                        await self._command(
-                            self.client.set_effect,
-                            target_effect,
-                        )
-                    except HomeAssistantError:
-                        self.is_on = None
-                        self.effect = None
-                        raise
-
+                    await self._command(
+                        self.client.set_effect, target_effect
+                    )
                     self.is_on = True
                     self.effect = target_effect
 
                 if brightness is not None:
-                    try:
-                        await self._command(
-                            self.client.set_brightness,
-                            brightness,
-                        )
-                    except HomeAssistantError:
-                        self.brightness = None
-                        raise
-
+                    await self._command(
+                        self.client.set_brightness, brightness
+                    )
                     self.brightness = brightness
 
             finally:
@@ -296,15 +239,7 @@ class SmartLightCoordinator(DataUpdateCoordinator):
             try:
                 await self._verify_before_command()
 
-                try:
-                    await self._command(
-                        self.client.turn_off
-                    )
-
-                except HomeAssistantError:
-                    self.is_on = None
-                    raise
-
+                await self._command(self.client.turn_off)
                 self.is_on = False
 
             finally:
@@ -322,31 +257,13 @@ class SmartLightCoordinator(DataUpdateCoordinator):
 
         async with self._operation_lock:
             try:
-                if (
-                    self.is_on is not True
-                    and not self._recovery_pending
-                ):
-                    raise HomeAssistantError(
-                        "Turn on SmartLight before adjusting speed"
-                    )
-
-                await self._verify_before_command()
-
                 if self.is_on is not True:
                     raise HomeAssistantError(
                         "Turn on SmartLight before adjusting speed"
                     )
 
-                try:
-                    await self._command(
-                        self.client.set_speed,
-                        speed,
-                    )
-
-                except HomeAssistantError:
-                    self.speed = None
-                    raise
-
+                await self._verify_before_command()
+                await self._command(self.client.set_speed, speed)
                 self.speed = speed
 
             finally:
@@ -358,11 +275,7 @@ class SmartLightCoordinator(DataUpdateCoordinator):
         """Disable both internal timers."""
         async with self._operation_lock:
             try:
-                recovered = await self._verify_before_command()
-
-                if recovered:
-                    self._mark_command_success()
-                    return
+                await self._verify_before_command()
 
                 succeeded = []
                 failed = []
@@ -386,7 +299,7 @@ class SmartLightCoordinator(DataUpdateCoordinator):
                         succeeded.append(timer)
 
                 if failed:
-                    self._mark_recovery_pending()
+                    self._time_sync_pending = True
                     self.async_set_update_error(last_error)
 
                     raise HomeAssistantError(
@@ -479,7 +392,6 @@ class SmartLightCoordinator(DataUpdateCoordinator):
         """Synchronize the clock when due."""
         if (
             self._time_sync_stopping
-            or self._recovery_pending
             or not self.last_update_success
         ):
             self._time_sync_pending = True
@@ -502,7 +414,6 @@ class SmartLightCoordinator(DataUpdateCoordinator):
 
             if (
                 self._time_sync_stopping
-                or self._recovery_pending
                 or not self.last_update_success
             ):
                 self._time_sync_pending = True
@@ -571,97 +482,3 @@ class SmartLightCoordinator(DataUpdateCoordinator):
                 "SmartLight clock synchronization acknowledged: %s",
                 local_now.strftime("%H:%M:%S"),
             )
-
-
-    def _mark_recovery_pending(self):
-        """Remember communication failure after initial connection."""
-        self._time_sync_pending = True
-
-        if not self._identity_verified_once:
-            return
-
-        if not self._recovery_pending:
-            self._recovery_pending = True
-            self._recovery_completed.clear()
-            self._recovery_retry_at = 0.0
-
-            _LOGGER.debug(
-                "SmartLight recovery synchronization pending"
-            )
-
-
-    async def _async_recover_locked(self):
-        """Restore known device state after communication failure.
-
-        Caller must hold the operation lock and verify identity.
-        """
-        if not self._recovery_pending:
-            return
-
-        steps = (
-            ("timer_1", self.client.disable_timer, (1,)),
-            ("timer_2", self.client.disable_timer, (2,)),
-            ("effect", self.client.set_effect, ("Steady-on",)),
-            ("brightness", self.client.set_brightness, (255,)),
-        )
-
-        try:
-            for name, function, args in steps:
-                if name in self._recovery_completed:
-                    continue
-
-                try:
-                    await function(*args)
-
-                except (SmartLightError, asyncio.CancelledError):
-                    if name == "effect":
-                        self.is_on = None
-                        self.effect = None
-
-                    elif name == "brightness":
-                        self.brightness = None
-
-                    raise
-
-                if name == "effect":
-                    self.is_on = True
-                    self.effect = "Steady-on"
-
-                elif name == "brightness":
-                    self.brightness = 255
-
-                self._recovery_completed.add(name)
-
-                _LOGGER.debug(
-                    "SmartLight recovery step acknowledged: %s",
-                    name,
-                )
-
-            self._time_sync_pending = True
-            self._recovery_pending = False
-            self._recovery_completed.clear()
-            self._recovery_retry_at = 0.0
-
-            _LOGGER.info(
-                "SmartLight recovery completed: "
-                "both timers disabled, Steady-on, brightness 100%"
-            )
-
-        except SmartLightError as error:
-            self._recovery_completed.clear()
-            self._recovery_retry_at = monotonic() + 30
-
-            _LOGGER.warning(
-                "SmartLight recovery incomplete: %s. "
-                "Full recovery will be retried.",
-                error,
-            )
-            raise
-
-        except asyncio.CancelledError:
-            self._recovery_completed.clear()
-            self._recovery_retry_at = monotonic() + 30
-            raise
-
-        finally:
-            await self._async_save_state()

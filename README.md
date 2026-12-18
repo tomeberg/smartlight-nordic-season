@@ -21,7 +21,7 @@ modifications to the original firmware.
   - Twinkle-Flash
 - Disable both internal device timers
 - Automatic device clock synchronization
-- Automatic recovery synchronization
+- Automatic reconnection without changing lights or timers
 - Automatic availability monitoring
 - Persistent last-known settings
 - Network address reconfiguration
@@ -105,9 +105,12 @@ This replaces both timer schedules with disabled default
 schedules (18:00 to 06:00). Previous timer settings are
 not preserved.
 
-Use Home Assistant automations to manage lighting schedules.
-Timers enabled again through the original app may operate
-independently of Home Assistant.
+We recommend managing schedules in Home Assistant so that
+automations can account for daylight, presence and night mode.
+An active controller timer can switch the lights back on after
+Home Assistant turns them off. To use Home Assistant as the only
+scheduler, press the button once. To keep your existing controller
+schedules, leave the button untouched.
 
 ## Automatic clock synchronization
 
@@ -126,34 +129,17 @@ The device acknowledges the hour and minute command but
 does not provide direct clock readback. Exact second-level
 clock accuracy cannot be guaranteed.
 
-## Recovery synchronization
+## Reconnecting after an outage
 
-After an observed communication failure following successful
-device identification, the integration performs recovery
-when communication becomes available again.
+Once the controller responds and its identity is verified, entities
+become available again. Home Assistant keeps the last acknowledged
+values. A command with a missing acknowledgement may have taken
+effect, so the physical state may differ.
 
-The recovery sequence:
-
-1. Verify device identity.
-2. Disable internal timer 1.
-3. Disable internal timer 2.
-4. Select Steady-on.
-5. Set brightness to 100%.
-6. Update and persist the acknowledged lighting state.
-7. Schedule clock synchronization.
-
-**Important:** Recovery deliberately turns the light on,
-even if it was previously off. This also applies to a
-network interruption without a device power interruption.
-
-Animation speed is not changed during recovery.
-
-If recovery fails, the entire recovery sequence is retried.
-Automatic recovery attempts have a 30-second cooldown
-following a failed attempt. Manual commands may initiate
-recovery sooner.
-
-An ordinary Home Assistant restart does not trigger recovery.
+Reconnecting leaves power, brightness, effect, speed and timers
+untouched. Only clock synchronization resumes automatically.
+Disabling timers requires an explicit button press, even after
+a connection failure.
 
 ## Persistent state
 
@@ -195,9 +181,7 @@ Changing its display name in Home Assistant is safe.
 Each TCP request has a five-second timeout.
 Connection cleanup may require one additional second.
 
-Individual manual control commands are not automatically
-replayed. Recovery and clock synchronization have their own
-retry mechanisms.
+The integration never automatically replays lighting or timer commands.
 
 A communication timeout does not necessarily mean that the
 device failed to execute the command.
@@ -215,7 +199,7 @@ Home Assistant versions has not been verified.
 
 ## Testing
 
-The project includes 188 automated tests covering:
+Automated tests cover:
 
 - TCP protocol and acknowledgement validation.
 - Configuration and device identity verification.
@@ -236,8 +220,9 @@ Physical testing on one compatible device has verified:
 - Persistent state restoration after restart.
 - Unchanged physical lighting during restart.
 
-The final recovery implementation was tested automatically,
-but its dedicated physical interruption test was omitted.
+Automated tests simulate outages. Reconnection in this version
+has not yet been tested on a physical controller.
+
 Clock scheduling under extreme event-loop delays has not
 been fully verified.
 
